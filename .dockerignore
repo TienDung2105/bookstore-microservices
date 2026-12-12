@@ -1,0 +1,8 @@
+**/target
+.git
+.env
+*.log
+AGENTS.learnflow.reference.md
+.bootstrap.py
+.wire.py
+.finish.py

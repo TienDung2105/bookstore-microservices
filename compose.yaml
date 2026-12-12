@@ -1,0 +1,98 @@
+name: bookstore-microservices
+services:
+  identity-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: identity
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD}
+    volumes:
+      - identity-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "identity", "-d", "identity"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [identity-storage]
+
+  commerce-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: commerce
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: ${COMMERCE_DB_PASSWORD:?Set COMMERCE_DB_PASSWORD}
+    volumes:
+      - commerce-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "commerce", "-d", "commerce"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [commerce-storage]
+
+  identity-service:
+    build:
+      context: .
+      args:
+        SERVICE: identity-service
+    environment:
+      DATABASE_URL: jdbc:postgresql://identity-db:5432/identity
+      DATABASE_USERNAME: identity
+      DATABASE_PASSWORD: ${IDENTITY_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET}
+      COMMERCE_URL: http://commerce-service:8082
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_AUTH: ${SMTP_AUTH:-true}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      OTP_DEMO_LOG: ${OTP_DEMO_LOG:-false}
+    depends_on:
+      identity-db:
+        condition: service_healthy
+    networks: [services, identity-storage]
+
+  commerce-service:
+    build:
+      context: .
+      args:
+        SERVICE: commerce-service
+    environment:
+      DATABASE_URL: jdbc:postgresql://commerce-db:5432/commerce
+      DATABASE_USERNAME: commerce
+      DATABASE_PASSWORD: ${COMMERCE_DB_PASSWORD}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET}
+      IDENTITY_URL: http://identity-service:8081
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
+      SPRING_PROFILES_ACTIVE: ${COMMERCE_PROFILE:-demo}
+    depends_on:
+      commerce-db:
+        condition: service_healthy
+    networks: [services, commerce-storage]
+
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on: [identity-service, commerce-service]
+    networks: [services]
+
+networks:
+  services:
+  identity-storage:
+    internal: true
+  commerce-storage:
+    internal: true
+
+volumes:
+  identity-data:
+  commerce-data:
