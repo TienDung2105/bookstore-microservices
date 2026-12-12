@@ -1,6 +1,6 @@
 # Bookstore Microservices
 
-Bản backend mới dựa trên thư mục `Backend` của `Nhom5-UngDungBanSach-main.zip`. Giữ các tuyến REST `/api/v1`, trường dữ liệu cũ và luồng COD cho ứng dụng Android hiện tại. Nếu bạn đang làm web React, xem [Hướng dẫn chạy cho frontend React](#hướng-dẫn-chạy-cho-frontend-react).
+Bản backend mới dựa trên thư mục `Backend` của `Nhom5-UngDungBanSach-main.zip`. Giữ các tuyến REST `/api/v1`, trường dữ liệu cũ và luồng COD cho ứng dụng Android hiện tại. Nếu bạn đang làm web React, xem [Hướng dẫn chạy cho frontend React](#hướng-dẫn-chạy-cho-frontend-react) và [Danh mục API](#danh-mục-api).
 
 ```mermaid
 flowchart LR
@@ -187,20 +187,104 @@ Nếu khách dùng mã giảm giá, gửi cùng `promotionCode` ở cả hai l�
 | HTTP `401` hoặc `403` | Với `401`, kiểm tra access token hoặc đăng nhập lại. Với `403`, kiểm tra quyền của tài khoản và thông báo từ backend |
 | HTTP `404` hoặc nhận HTML thay vì JSON | Kiểm tra URL trong tab Network, tiền tố `/api/v1` và việc Vite có chuyển yêu cầu đến gateway |
 
-## Kiểm thử và hợp đồng API
+## Danh mục API
+
+Có **56 API qua gateway**, tính theo cặp phương thức HTTP và đường dẫn. Tất cả route trong bảng công khai bên dưới ghép với tiền tố `/api/v1`. Ví dụ `GET /books` được gọi thành `GET /api/v1/books`. Route yêu cầu đăng nhập nhận Bearer token. Route dưới `/admin` yêu cầu tài khoản `ADMIN`.
+
+### Identity Service — Tài khoản và hồ sơ
+
+| API | Quyền | Chức năng và dữ liệu chính |
+|---|---|---|
+| `POST /auth/register` | Công khai | Tạo khách hàng từ `email`, `password`, `confirmPassword` |
+| `POST /auth/login` | Công khai | Dùng `identifier`, `password` để lấy token và thông tin người dùng |
+| `POST /auth/refresh` | Refresh token | Nhận `{ refreshToken }` và trả cặp token mới |
+| `POST /auth/logout` | Refresh token | Nhận `{ refreshToken }`. Gửi thêm Bearer access token để thu hồi cả hai |
+| `POST /auth/forgot-password` | Công khai | Yêu cầu OTP bằng `{ email }` |
+| `POST /auth/reset-password` | OTP | Đặt mật khẩu mới bằng `{ email, otp, newPassword }` |
+| `GET /me` | Đăng nhập | Đọc hồ sơ người dùng hiện tại |
+| `PUT /me` | Đăng nhập | Sửa hồ sơ bằng `{ fullName, email, phone, address }` |
+| `PUT /me/password` | Đăng nhập | Đổi mật khẩu bằng `{ currentPassword, newPassword }` |
+| `GET /admin/users` | Admin | Tìm tài khoản theo `q`, `role`, `active` và phân trang |
+| `GET /admin/users/{id}` | Admin | Xem thông tin tài khoản và số đơn của người dùng |
+| `PATCH /admin/users/{id}/status` | Admin | Khóa hoặc mở khóa bằng `{ active }` |
+
+### Commerce Service — Sách, danh mục và yêu thích
+
+| API | Quyền | Chức năng và dữ liệu chính |
+|---|---|---|
+| `GET /health` | Công khai | Kiểm tra gateway tới Commerce. Trả `{"status":"ok"}` |
+| `GET /categories` | Công khai | Liệt kê danh mục công khai |
+| `GET /collections` | Công khai | Liệt kê bộ sưu tập sách |
+| `GET /collections/{id}/books` | Công khai | Lấy sách theo bộ sưu tập, có phân trang |
+| `GET /books` | Công khai | Tìm, lọc và phân trang sách theo `q`, `categoryId`, `minPrice`, `maxPrice`, `inStock`, `sort`, `page`, `size` |
+| `GET /books/{id}` | Công khai | Xem chi tiết sách |
+| `GET /favorites` | Đăng nhập | Liệt kê sách yêu thích, có phân trang |
+| `GET /favorites/{bookId}` | Đăng nhập | Kiểm tra đã yêu thích một cuốn sách chưa |
+| `POST /favorites/{bookId}` | Đăng nhập | Thêm sách yêu thích |
+| `DELETE /favorites/{bookId}` | Đăng nhập | Bỏ sách yêu thích |
+
+### Commerce Service — Giỏ, đơn COD và đánh giá
+
+| API | Quyền | Chức năng và dữ liệu chính |
+|---|---|---|
+| `GET /cart` | Đăng nhập | Lấy giỏ hàng và tiền tạm tính |
+| `POST /cart/items` | Đăng nhập | Thêm sách bằng `{ bookId, quantity }` |
+| `PUT /cart/items/{bookId}` | Đăng nhập | Đổi số lượng bằng `{ quantity }` |
+| `DELETE /cart/items/{bookId}` | Đăng nhập | Xóa một mục giỏ hàng |
+| `POST /orders/preview` | Đăng nhập | Xem phí, giảm giá, tổng tiền và trạng thái tồn kho. Body là `{}` hoặc `{ promotionCode }` |
+| `POST /orders` | Đăng nhập | Tạo đơn COD từ thông tin nhận hàng. Gửi `expectedTotal` bằng tổng tiền vừa xác nhận |
+| `GET /orders` | Đăng nhập | Xem các đơn của mình, lọc theo `status` và phân trang |
+| `GET /orders/{id}` | Đăng nhập | Xem chi tiết đơn của mình |
+| `POST /orders/{id}/cancel` | Đăng nhập | Hủy đơn của mình đang chờ xác nhận. Có thể gửi `{ reason }` |
+| `GET /books/{bookId}/reviews` | Công khai | Xem đánh giá, lọc số sao bằng `rating` và phân trang |
+| `GET /reviews/eligibility` | Đăng nhập | Kiểm tra quyền đánh giá qua query `bookId` |
+| `POST /reviews` | Đăng nhập | Gửi hoặc cập nhật đánh giá bằng `{ bookId, rating, content }` sau khi nhận sách |
+
+### Commerce Service — Quản trị cửa hàng
+
+Các API trong bảng này yêu cầu quyền `ADMIN`.
+
+| API | Phần | Chức năng và dữ liệu chính |
+|---|---|---|
+| `GET /admin/books` | Sách | Tìm theo `q`, `categoryId`, `status` và phân trang |
+| `GET /admin/books/{id}` | Sách | Xem chi tiết sách để quản trị |
+| `POST /admin/books` | Sách | Tạo sách. Các trường bắt buộc gồm `title`, `author`, `price`, `stock` |
+| `PUT /admin/books/{id}` | Sách | Cập nhật dữ liệu sách |
+| `DELETE /admin/books/{id}` | Sách | Xóa hoặc chuyển ngừng kinh doanh nếu sách có đơn tham chiếu |
+| `GET /admin/categories` | Danh mục | Liệt kê danh mục để quản trị |
+| `POST /admin/categories` | Danh mục | Tạo danh mục với `name`, `description`, `active` |
+| `PUT /admin/categories/{id}` | Danh mục | Cập nhật danh mục |
+| `DELETE /admin/categories/{id}` | Danh mục | Xóa danh mục theo ID |
+| `GET /admin/orders` | Đơn hàng | Tìm hoặc lọc theo `q`, `status` và phân trang |
+| `GET /admin/orders/counts` | Đơn hàng | Đếm số đơn theo trạng thái |
+| `GET /admin/orders/{id}` | Đơn hàng | Xem chi tiết đơn và các trạng thái chuyển tiếp được phép |
+| `PATCH /admin/orders/{id}/status` | Đơn hàng | Chuyển trạng thái bằng `{ status, reason }` |
+| `GET /admin/promotions` | Khuyến mãi | Tìm theo `q`, lọc theo `state` và phân trang |
+| `POST /admin/promotions` | Khuyến mãi | Tạo mã. Các trường bắt buộc gồm `code`, `name`, `discountType`, `amount`, `startsAt`, `endsAt` |
+| `PUT /admin/promotions/{id}` | Khuyến mãi | Cập nhật mã và điều kiện sử dụng |
+| `DELETE /admin/promotions/{id}` | Khuyến mãi | Xóa hoặc vô hiệu hóa mã |
+| `GET /admin/inventory` | Tồn kho | Tìm và lọc theo `q`, `level` và phân trang |
+| `GET /admin/inventory/summary` | Tồn kho | Xem tổng hợp tình trạng tồn kho |
+| `GET /admin/inventory/isbn/{isbn}` | Tồn kho | Tra cứu sách theo ISBN |
+| `PATCH /admin/inventory/{bookId}` | Tồn kho | Chỉnh tồn bằng `stock` hoặc `adjustment`. Có thể chỉnh `price`, `listPrice`, `lowStockThreshold` |
+| `GET /admin/statistics` | Thống kê | Tổng hợp báo cáo theo `from`, `to` định dạng `YYYY-MM-DD` |
+
+### API nội bộ giữa service
+
+| API | Service nhận | Chức năng |
+|---|---|---|
+| `GET /internal/session` | Identity | Xác thực phiên từ access token |
+| `POST /internal/accounts` | Identity | Lấy thông tin tài khoản theo danh sách ID |
+| `GET /internal/customers/count` | Identity | Đếm khách hàng mới theo khoảng thời gian |
+| `GET /internal/users/{userId}/order-count` | Commerce | Đếm số đơn của một tài khoản |
+
+## Kiểm thử
 
 ```powershell
 mvn verify
 ```
 
 Dự án target Java 17. Bản này dùng **Spring Boot 3.5.15** và **Nimbus JOSE + JWT 10.2**. Hai dependency này có sẵn trong môi trường build để xác minh được dự án. Token được phát hành bởi Identity và không cần chia sẻ khóa ký với Commerce. Ứng dụng cần đăng nhập lại khi chuyển từ backend cũ sang hệ thống mới.
-
-| Tính năng | Các API chính dưới `/api/v1` |
-|---|---|
-| Tài khoản và hồ sơ | `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/forgot-password`, `/auth/reset-password`, `/me`, `/me/password` |
-| Catalog | `/books`, `/books/{id}`, `/categories`, `/collections`, `/collections/{id}/books` |
-| Mua sắm | `/favorites`, `/cart`, `/cart/items`, `/orders/preview`, `/orders`, `/orders/{id}/cancel`, `/reviews` |
-| Quản trị | `/admin/users`, `/admin/books`, `/admin/categories`, `/admin/orders`, `/admin/promotions`, `/admin/inventory`, `/admin/statistics` |
 
 ## Thay đổi so với bản gốc
 
@@ -210,4 +294,3 @@ Dự án target Java 17. Bản này dùng **Spring Boot 3.5.15** và **Nimbus JO
 - Đặt lại mật khẩu hỗ trợ SMTP qua `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`. Mặc định dùng SMTP auth với STARTTLS. Chỉ dùng `OTP_DEMO_LOG=true` cho demo cục bộ nếu chưa cấu hình SMTP.
 - Dữ liệu cũ cần được chuyển riêng sang hai lược đồ khi nâng cấp từ hệ thống đã có đơn. Compose khởi tạo cơ sở dữ liệu mới. Thanh toán hiện là COD. Bài viết giữ mô hình dữ liệu gốc.
 - `AGENTS.md` áp dụng các quy ước phù hợp với Bookstore. `AGENTS.learnflow.reference.md` giữ nguyên file nguồn đã gửi.
-# bookstore-microservices
