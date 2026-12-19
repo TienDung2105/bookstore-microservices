@@ -77,6 +77,14 @@ services:
         condition: service_healthy
     networks: [services, commerce-storage]
 
+  frontend:
+    profiles: [web]
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on: [gateway]
+    networks: [services]
+
   gateway:
     image: nginx:alpine
     ports:

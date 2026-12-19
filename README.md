@@ -71,79 +71,36 @@ Backend và React nằm ở hai thư mục hoặc hai repo riêng. React gọi *
 
 `/health` trả `{"status":"ok"}`. Với `/books`, danh sách nằm trong `data.content`. Lần khởi động đầu có thể cần chờ Spring Boot và Flyway hoàn tất. Nếu sửa biến môi trường backend sau khi chạy, dùng `docker compose up -d` để Compose áp dụng cấu hình mới.
 
-### 2. Cấu hình và chạy React
+### 2. Chạy giao diện React có sẵn
 
-Ví dụ dưới đây dùng **React + Vite**. Trong repo React, thêm mục `server.proxy` vào cấu hình Vite hiện có trong `vite.config.js` hoặc `vite.config.ts`. Giữ lại các plugin và cấu hình khác của dự án. Proxy giữ nguyên tiền tố `/api/v1`. [Tài liệu proxy của Vite](https://vite.dev/config/server-options#server-proxy)
+Cách nhanh nhất trên máy dùng Docker Desktop là chạy từ thư mục chứa `compose.yaml` sau khi cấu hình `.env`. Nếu đã build backend, chạy:
 
-```js
-server: {
-  proxy: {
-    '/api': 'http://127.0.0.1:8080',
-  },
-},
+```powershell
+docker compose --profile web up -d --build frontend --no-deps
 ```
 
-Trong terminal của **repo React**, chạy các lệnh sau nếu dự án dùng npm và có `package-lock.json`. Nếu chưa có lockfile, dùng `npm install` ở bước cài dependency. Mở URL Vite in trong terminal, thường là `http://localhost:5173`.
+Lệnh trên cần gateway đang chạy. Khi khởi động toàn bộ dự án từ đầu, dùng `docker compose --profile web up -d --build`. Mở [cửa hàng](http://localhost:3000) hoặc [trang quản trị](http://localhost:3000/admin/statistics) và đăng nhập bằng tài khoản admin đã cấu hình. Web chạy bằng Nginx, chuyển tiếp `/api/v1` tới gateway. Tắt cả web và backend bằng `docker compose --profile web down`.
 
-```sh
+Khi phát triển UI, dùng Node.js 22.12+ hoặc 24 và Chrome. Chạy backend theo mục 1 rồi mở terminal thứ hai từ gốc repo.
+
+```powershell
+cd frontend
 npm ci
 npm run dev
 ```
 
-Khi dùng proxy local, để trống `VITE_API_BASE_URL` để code mặc định gọi `/api/v1`. Nếu React **gọi trực tiếp một gateway dev qua HTTPS**, đặt URL trong **`.env.local` của React**. Thay tên miền ví dụ dưới đây bằng URL thật.
+Mở [Vite](http://127.0.0.1:5173). Nếu đổi cổng gateway, đặt `$env:GATEWAY_URL="http://127.0.0.1:8081"` với cổng thực tế trước khi chạy Vite. Khi gặp 403 ở đăng nhập, kiểm tra đúng origin trong `CORS_ALLOWED_ORIGINS` rồi chạy lại `docker compose up -d` từ thư mục gốc. Không sao chép file .env của backend vào frontend.
 
-```dotenv
-VITE_API_BASE_URL=https://api-dev.example.com/api/v1
-```
+### 3. Kiến trúc và kiểm thử
 
-Với chế độ gọi trực tiếp, thêm origin của web React vào `CORS_ALLOWED_ORIGINS` ở backend dev và áp dụng lại cấu hình Compose. Khởi động lại Vite sau khi sửa `.env.local`, hoặc build lại nếu web đã triển khai. `server.proxy` áp dụng cho dev server. Khi build web, dùng URL HTTPS và CORS như trên, hoặc cấu hình reverse proxy `/api/v1` ở máy chủ phục vụ React. Biến `VITE_*` được đưa vào bundle công khai, chỉ đặt URL API trong biến này. Giữ khóa JWT, khóa nội bộ và mật khẩu database trong backend. [Tài liệu biến môi trường Vite](https://vite.dev/guide/env-and-mode#env-variables)
+React là một ứng dụng web triển khai độc lập. [identity.jsx](frontend/src/identity.jsx) quản lý xác thực và hồ sơ. [catalog.jsx](frontend/src/catalog.jsx) cùng [orders.jsx](frontend/src/orders.jsx) phục vụ mua hàng. [admin.jsx](frontend/src/admin.jsx) được tải khi vào quản trị. [gateway.js](frontend/src/gateway.js) là nơi gọi API chung, lưu phiên trong sessionStorage của tab và chỉ gửi một yêu cầu refresh khi nhiều request cùng nhận 401. Phân quyền thực tế do backend kiểm tra. Trình duyệt không gọi /internal.
 
-### 3. Viết API client và kiểm tra đăng nhập
+Tại frontend, chạy `npm run build` để tạo dist. Khi Vite và backend demo đang chạy, dùng `npm test` để kiểm tra trang chủ ở 2 kích thước, tìm Mắt biếc và chuyển tới đăng nhập. Bài kiểm thử mở rộng sau chỉ dành cho database demo riêng vì sẽ tạo một tài khoản, đặt và hủy một đơn hàng, để lại lịch sử.
 
-Ví dụ đặt trong `src/api/client.js`. Truyền đường dẫn như `/books` hoặc `/auth/login` vào hàm để tiền tố `/api/v1` xuất hiện đúng một lần.
-
-```js
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/+$/, '');
-
-export async function api(path, { method = 'GET', body, token, signal } = {}) {
-  const headers = { Accept: 'application/json' };
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
-  if (token) headers.Authorization = `Bearer ${token}`;
-
-  const response = await fetch(`${apiBaseUrl}${path}`, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal,
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || payload?.success === false) {
-    const error = new Error(payload?.message || `API trả HTTP ${response.status}`);
-    error.status = response.status;
-    error.details = payload?.data;
-    throw error;
-  }
-  if (payload === null && response.status !== 204) {
-    throw new Error('API không trả JSON. Kiểm tra URL và proxy.');
-  }
-  return payload && Object.hasOwn(payload, 'data') ? payload.data : payload;
-}
-```
-
-Trong module FE gọi API, thử luồng dưới đây để kiểm tra cả API công khai lẫn API cần đăng nhập. Tạo tài khoản bằng form đăng ký hoặc API `POST /auth/register` trước khi chạy đoạn đăng nhập. Dùng email và mật khẩu nhập từ form.
-
-```js
-import { api } from './api/client';
-
-export async function testConnection(identifier, password) {
-  const page = await api('/books?inStock=true&page=0&size=20');
-  const session = await api('/auth/login', {
-    method: 'POST',
-    body: { identifier, password },
-  });
-  const cart = await api('/cart', { token: session.accessToken });
-  return { books: page.content, role: session.user.role, cart };
-}
+```powershell
+$env:TEST_DEMO="1"
+npm test
+Remove-Item Env:TEST_DEMO
 ```
 
 Phản hồi nghiệp vụ thường có dạng `{ success, message, data }`. API phân trang trả `data.content`, `data.totalElements` và `data.totalPages`, với trang đầu tiên là `page=0`. Login trả `accessToken`, `refreshToken`, `expiresIn` tính theo giây và `user.role` trong `data`. Với yêu cầu cần đăng nhập bị `401`, có thể dùng `POST /auth/refresh` với `{ refreshToken }`, cập nhật **cả hai token** rồi thử lại một lần. Nếu refresh thất bại, đưa người dùng về màn đăng nhập.

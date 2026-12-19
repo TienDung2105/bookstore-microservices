@@ -1,6 +1,7 @@
 **/target
 .git
 .env
+frontend
 *.log
 AGENTS.learnflow.reference.md
 .bootstrap.py
