@@ -53,3 +53,8 @@ springdoc:
   use-fqn: true
   api-docs:
     version: OPENAPI_3_0
+  swagger-ui:
+    url: /openapi/identity
+    config-url: /openapi/identity/swagger-config
+    disable-swagger-default-url: true
+    persist-authorization: false
