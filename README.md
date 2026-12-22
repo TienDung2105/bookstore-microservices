@@ -1,5 +1,7 @@
 # Bookstore Microservices
 
+**Deploy bản demo** — [Hướng dẫn Render Free và hai database Neon](deploy/render/README.md). Chọn nhánh `feat/react-store` và [render.yaml](render.yaml) khi tạo Blueprint.
+
 Bản backend mới dựa trên thư mục `Backend` của `Nhom5-UngDungBanSach-main.zip`. Giữ các tuyến REST `/api/v1`, trường dữ liệu cũ và luồng COD cho ứng dụng Android hiện tại. Nếu bạn đang làm web React, xem [Hướng dẫn chạy cho frontend React](#hướng-dẫn-chạy-cho-frontend-react) và [Danh mục API](#danh-mục-api).
 
 ```mermaid

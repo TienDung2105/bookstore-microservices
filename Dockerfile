@@ -1,6 +1,9 @@
 FROM maven:3.9.9-eclipse-temurin-17 AS build
 WORKDIR /workspace
-COPY . .
+COPY pom.xml .
+COPY service-common service-common
+COPY identity-service identity-service
+COPY commerce-service commerce-service
 ARG SERVICE
 RUN mvn -B -ntp -pl "${SERVICE}" -am package -DskipTests && cp "${SERVICE}/target/${SERVICE}-1.0.0-SNAPSHOT.jar" /app.jar
 

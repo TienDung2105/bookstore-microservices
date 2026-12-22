@@ -1,0 +1,13 @@
+**
+!pom.xml
+!service-common/
+!identity-service/
+!commerce-service/
+!frontend/
+!deploy/render/
+**/target/
+**/node_modules/
+**/.tools/
+**/dist/
+**/.env*
+**/*.log
