@@ -33,3 +33,8 @@ springdoc:
   use-fqn: true
   api-docs:
     version: OPENAPI_3_0
+  swagger-ui:
+    url: /openapi/cart
+    config-url: /openapi/cart/swagger-config
+    disable-swagger-default-url: true
+    persist-authorization: false
