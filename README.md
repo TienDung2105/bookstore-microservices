@@ -1,5 +1,13 @@
 # Bookstore Microservices
 
+## Swagger cho frontend
+
+Mở [Swagger dùng chung của Identity và Commerce](https://bookstore-nhom5.onrender.com/swagger-ui/index.html). Tất cả API được gom vào cùng một danh sách, có tìm kiếm, mô tả tiếng Việt và schema JSON sinh từ DTO. Hai đặc tả gốc ở `/openapi/identity` và `/openapi/commerce`. API nội bộ không được công bố.
+
+Trong Swagger, mở `POST /api/v1/auth/login`, chọn **Try it out**, nhập `identifier` và `password`, rồi **Execute**. Copy `data.accessToken`, nhấn **Authorize** và dán token (không thêm chữ Bearer). Token không được lưu qua lần tải lại trang. API admin cần tài khoản ADMIN. Các thao tác ghi chạy trên database thật.
+
+Local Docker dùng `http://localhost:3000/swagger-ui/index.html` hoặc `http://localhost:8080/swagger-ui/index.html`. Render Free có thể mất vài phút để khởi động. Swagger không tự refresh token, hãy đăng nhập lại khi token hết hạn.
+
 **Deploy bản demo** — [Hướng dẫn Render Free và hai database Neon](deploy/render/README.md). Chọn nhánh `feat/react-store` và [render.yaml](render.yaml) khi tạo Blueprint.
 
 Bản backend mới dựa trên thư mục `Backend` của `Nhom5-UngDungBanSach-main.zip`. Giữ các tuyến REST `/api/v1`, trường dữ liệu cũ và luồng COD cho ứng dụng Android hiện tại. Nếu bạn đang làm web React, xem [Hướng dẫn chạy cho frontend React](#hướng-dẫn-chạy-cho-frontend-react) và [Danh mục API](#danh-mục-api).

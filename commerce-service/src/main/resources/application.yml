@@ -24,3 +24,9 @@ app:
     commerce-url: ${COMMERCE_URL:http://localhost:8082}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
+springdoc:
+  paths-to-match: /api/v1/**
+  use-fqn: true
+  api-docs:
+    version: OPENAPI_3_0

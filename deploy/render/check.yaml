@@ -15,7 +15,7 @@ services:
   web:
     image: bookstore-render:check
     mem_limit: 512m
-    cpus: 0.1
+    cpus: ${CHECK_CPU:-0.1}
     ports: ["127.0.0.1:19120:10000"]
     environment:
       IDENTITY_DB_HOST: identity-db
