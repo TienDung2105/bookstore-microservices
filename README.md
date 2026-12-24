@@ -1,5 +1,7 @@
 # Bookstore — 7 Microservice chạy local
 
+[Báo cáo kiểm thử chức năng và hướng dẫn chạy lại trên stack QA riêng](TEST_REPORT.md).
+
 Repo nhóm dùng nhánh `main` cho bản local gồm bảy ứng dụng Spring Boot và bảy PostgreSQL độc lập. Trong repo cá nhân, phiên bản này nằm trên `feat/seven-services-local`. Bản Render trên `feat/react-store` của repo cá nhân vẫn có cấu hình hai service riêng. Phiên bản local không có Blueprint hoặc Dockerfile Render.
 
 ## Cấu trúc

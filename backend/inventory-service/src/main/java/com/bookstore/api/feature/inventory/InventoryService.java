@@ -113,6 +113,10 @@ public class InventoryService {
             .filter(b -> b.getId().equals(id))
             .findFirst()
             .orElseThrow(() -> ApiException.notFound("Sách không tồn tại"));
+    if ("INACTIVE".equals(book.getStatus())) throw ApiException.badRequest("Sách đã ngừng kinh doanh");
+    stocks.seed();
+    // Validate before sending a price change to Catalog. Recheck under the stock row lock below.
+    nextStock(db.queryForObject("select stock from stocks where book_id=?", Integer.class, id), r);
     if (r.price() != null || r.listPrice() != null)
       http.post(
           "catalog",
@@ -122,18 +126,20 @@ public class InventoryService {
               r.price() == null ? book.getPrice() : r.price(),
               r.listPrice() == null ? book.getListPrice() : r.listPrice()),
           Void.class);
-    stocks.seed();
     tx.executeWithoutResult(
         t -> {
           var current = db.queryForMap("select * from stocks where book_id=? for update", id);
-          int next =
-              r.stock() != null
-                  ? r.stock()
-                  : ((Number) current.get("stock")).intValue()
-                      + (r.adjustment() == null ? 0 : r.adjustment());
+          int next = nextStock(((Number) current.get("stock")).intValue(), r);
           stocks.set(id, next, r.lowStockThreshold());
         });
     return all().stream().filter(b -> b.id().equals(id)).findFirst().orElseThrow();
+  }
+
+  static int nextStock(int current, UpdateInventoryRequest request) {
+    long next = request.stock() != null ? request.stock().longValue()
+        : (long) current + (request.adjustment() == null ? 0 : request.adjustment());
+    if (next < 0 || next > Integer.MAX_VALUE) throw ApiException.badRequest("Số lượng tồn kho không hợp lệ");
+    return (int) next;
   }
 
   record Price(Long bookId, java.math.BigDecimal price, java.math.BigDecimal listPrice) {}

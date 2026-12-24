@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PromotionService {
 
-  private static final List<String> STATES = List.of("RUNNING", "UPCOMING", "EXPIRED", "DISABLED");
+  private static final List<String> STATES = List.of("RUNNING", "UPCOMING", "EXPIRED", "DISABLED", "EXHAUSTED");
 
   @org.springframework.beans.factory.annotation.Autowired
   private org.springframework.jdbc.core.JdbcTemplate usageDb;

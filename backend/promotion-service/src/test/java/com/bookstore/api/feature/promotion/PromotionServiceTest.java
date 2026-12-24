@@ -55,6 +55,17 @@ class PromotionServiceTest {
   }
 
   @Test
+  void exhaustedFilterIsAccepted() {
+    when(promotions.search(
+            org.mockito.ArgumentMatchers.isNull(),
+            org.mockito.ArgumentMatchers.eq("EXHAUSTED"),
+            org.mockito.ArgumentMatchers.eq(NOW),
+            any()))
+        .thenReturn(org.springframework.data.domain.Page.empty());
+    assertThat(service.search(null, "EXHAUSTED", 0, 20).totalElements()).isZero();
+  }
+
+  @Test
   void createNormalizesCodeAndDropsMaxForFixed() {
     var p =
         service.create(request("hoisach11", "fixed", "20000", NOW, NOW.plus(7, ChronoUnit.DAYS)));
