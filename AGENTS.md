@@ -16,5 +16,5 @@ File gốc được lưu trong `AGENTS.learnflow.reference.md`. Các quy ước 
 
 ## Kiểm thử và Git
 
-- Chạy `mvn verify` ở thư mục gốc. Test đơn vị dùng JUnit 5 và Mockito. Dùng smoke test qua gateway khi Compose đã chạy.
+- Chạy `mvn -f backend/pom.xml verify` ở thư mục gốc. Test đơn vị dùng JUnit 5 và Mockito. Dùng smoke test qua gateway khi Compose đã chạy.
 - Khi dự án được đưa vào Git, dùng nhánh riêng, Conventional Commits và PR vào dev. Thêm migration trước khi đổi entity, sau đó cập nhật repository, service, API và test.

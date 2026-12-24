@@ -1,8 +1,5 @@
 **
-!pom.xml
-!service-common/
-!identity-service/
-!commerce-service/
+!backend/
 !frontend/
 !deploy/render/
 **/target/
@@ -10,4 +7,6 @@
 **/.tools/
 **/dist/
 **/.env*
+**/__pycache__/
+**/*.pyc
 **/*.log

@@ -1,5 +1,26 @@
 # Bookstore Microservices
 
+Mã nguồn được chia thành hai thư mục để các thành viên làm FE và BE dễ tìm.
+
+```text
+bookstore-microservices/
+├── backend/
+│   ├── identity-service/
+│   ├── commerce-service/
+│   ├── service-common/
+│   ├── gateway/
+│   ├── scripts/
+│   ├── Dockerfile
+│   └── pom.xml
+├── frontend/
+├── deploy/render/
+├── compose.yaml
+├── render.yaml
+└── .env.example
+```
+
+Chạy Docker Compose tại thư mục gốc repo. Nếu mở IDE để làm Java, mở `backend/pom.xml`. Để làm React, mở `frontend/`. File `.env` local đặt tại gốc repo.
+
 ## Swagger cho frontend
 
 Mở [Swagger dùng chung của Identity và Commerce](https://bookstore-nhom5.onrender.com/swagger-ui/index.html). Tất cả API được gom vào cùng một danh sách, có tìm kiếm, mô tả tiếng Việt và schema JSON sinh từ DTO. Hai đặc tả gốc ở `/openapi/identity` và `/openapi/commerce`. API nội bộ không được công bố.
@@ -42,11 +63,11 @@ if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build -d
 docker compose ps
 Invoke-RestMethod http://localhost:8080/api/v1/health
-python scripts/smoke.py
+python backend/scripts/smoke.py
 ```
 
 Smoke test dùng thư viện chuẩn Python và tạo tài khoản cùng đơn hủy trong **cơ sở dữ liệu demo**. Nó kiểm tra đăng ký, đăng nhập, JWT xuyên hai dịch vụ, lưu hồ sơ, đọc sách, giỏ, từ chối tổng tiền thay đổi, đặt COD, xem đơn, hủy và chặn tuyến nội bộ ở gateway.
-Với tài khoản quản trị demo, chạy `python scripts/smoke.py --admin-env .env` để kiểm tra thêm thông tin khách trong đơn, số đơn trên hồ sơ quản trị, thống kê và hiệu lực khóa tài khoản.
+Với tài khoản quản trị demo, chạy `python backend/scripts/smoke.py --admin-env .env` để kiểm tra thêm thông tin khách trong đơn, số đơn trên hồ sơ quản trị, thống kê và hiệu lực khóa tài khoản.
 
 Dữ liệu mẫu được nạp khi `COMMERCE_PROFILE=demo`. Đặt `COMMERCE_PROFILE=production` trước lần khởi động đầu tiên nếu cần lược đồ trống. Từ máy ảo Android, giữ cấu hình app trỏ đến `http://10.0.2.2:8080/api/v1/` nếu base URL của app bao gồm tiền tố API. Compose mặc định chỉ bind gateway trên loopback.
 
@@ -248,7 +269,7 @@ Các API trong bảng này yêu cầu quyền `ADMIN`.
 ## Kiểm thử
 
 ```powershell
-mvn verify
+mvn -f backend/pom.xml verify
 ```
 
 Dự án target Java 17. Bản này dùng **Spring Boot 3.5.15** và **Nimbus JOSE + JWT 10.2**. Hai dependency này có sẵn trong môi trường build để xác minh được dự án. Token được phát hành bởi Identity và không cần chia sẻ khóa ký với Commerce. Ứng dụng cần đăng nhập lại khi chuyển từ backend cũ sang hệ thống mới.

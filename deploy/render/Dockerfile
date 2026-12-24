@@ -1,9 +1,9 @@
 FROM maven:3.9.9-eclipse-temurin-17 AS backend
 WORKDIR /build
-COPY pom.xml .
-COPY service-common service-common
-COPY identity-service identity-service
-COPY commerce-service commerce-service
+COPY backend/pom.xml .
+COPY backend/service-common service-common
+COPY backend/identity-service identity-service
+COPY backend/commerce-service commerce-service
 RUN mvn -B -ntp verify
 
 FROM node:24-alpine AS ui
