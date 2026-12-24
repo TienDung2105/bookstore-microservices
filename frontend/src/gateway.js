@@ -13,10 +13,11 @@ function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 export const useSession = () => useSyncExternalStore(subscribe, () => session);
-async function request(path, method, data, token) {
+async function request(path, method, data, token, extra = {}) {
   const response = await fetch("/api/v1" + path, {
     method,
     headers: {
+      ...extra,
       ...(token && { Authorization: "Bearer " + token }),
       ...(data && { "Content-Type": "application/json" }),
     },
@@ -69,17 +70,17 @@ function renew(old) {
   }
   return refreshing.promise;
 }
-export async function api(path, method = "GET", data) {
+export async function api(path, method = "GET", data, extra = {}) {
   const old = session;
   if (path.startsWith("/auth/") && path != "/auth/logout")
     return request(path, method, data);
   try {
-    return await request(path, method, data, old?.accessToken);
+    return await request(path, method, data, old?.accessToken, extra);
   } catch (error) {
     if (!old || error.status !== 401 || path === "/auth/logout") throw error;
     if (old === session) await renew(old);
     if (!session || session.user.id !== old.user.id) throw error;
-    return request(path, method, data, session.accessToken);
+    return request(path, method, data, session.accessToken, extra);
   }
 }
 export async function logout() {

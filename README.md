@@ -1,179 +1,103 @@
-# Bookstore Microservices
+# Bookstore — 7 Microservice chạy local
 
-Mã nguồn được chia thành hai thư mục để các thành viên làm FE và BE dễ tìm.
+Nhánh `feat/seven-services-local` tách bảy ứng dụng Spring Boot và bảy PostgreSQL độc lập. Đây là nhánh chạy local. Bản Render trên `feat/react-store` vẫn có cấu hình hai service riêng của nhánh đó. Nhánh local không có Blueprint hoặc Dockerfile Render.
+
+## Cấu trúc
 
 ```text
-bookstore-microservices/
-├── backend/
-│   ├── identity-service/
-│   ├── commerce-service/
-│   ├── service-common/
-│   ├── gateway/
-│   ├── scripts/
-│   ├── Dockerfile
-│   └── pom.xml
-├── frontend/
-├── deploy/render/
-├── compose.yaml
-├── render.yaml
-└── .env.example
+backend/
+├── identity-service/     # Tài khoản, xác thực, OTP, hồ sơ
+├── catalog-service/      # Metadata sách, giá, danh mục, bộ sưu tập
+├── cart-service/         # Giỏ hàng, yêu thích, phiên checkout
+├── order-service/        # Đơn COD, điều phối checkout, thống kê
+├── inventory-service/    # Tồn kho, ngưỡng cảnh báo, giữ/hoàn hàng
+├── promotion-service/    # Mã giảm giá, điều kiện và lượt sử dụng
+├── review-service/       # Đánh giá và điểm tổng hợp
+├── service-common/       # DTO và HTTP nội bộ, không chứa entity dùng chung
+├── gateway/              # Nginx
+├── scripts/              # Kiểm thử tích hợp
+├── Dockerfile
+└── pom.xml
+frontend/                 # React, Vite
+compose.yaml              # 7 ứng dụng + 7 DB + Gateway và web tùy chọn
+local.ps1
 ```
 
-Chạy Docker Compose tại thư mục gốc repo. Nếu mở IDE để làm Java, mở `backend/pom.xml`. Để làm React, mở `frontend/`. File `.env` local đặt tại gốc repo.
+## Chạy nhanh trên Windows
 
-## Swagger cho frontend
-
-Mở [Swagger dùng chung của Identity và Commerce](https://bookstore-nhom5.onrender.com/swagger-ui/index.html). Tất cả API được gom vào cùng một danh sách, có tìm kiếm, mô tả tiếng Việt và schema JSON sinh từ DTO. Hai đặc tả gốc ở `/openapi/identity` và `/openapi/commerce`. API nội bộ không được công bố.
-
-Trong Swagger, mở `POST /api/v1/auth/login`, chọn **Try it out**, nhập `identifier` và `password`, rồi **Execute**. Copy `data.accessToken`, nhấn **Authorize** và dán token (không thêm chữ Bearer). Token không được lưu qua lần tải lại trang. API admin cần tài khoản ADMIN. Các thao tác ghi chạy trên database thật.
-
-Local Docker dùng `http://localhost:3000/swagger-ui/index.html` hoặc `http://localhost:8080/swagger-ui/index.html`. Render Free có thể mất vài phút để khởi động. Swagger không tự refresh token, hãy đăng nhập lại khi token hết hạn.
-
-**Deploy bản demo** — [Hướng dẫn Render Free và hai database Neon](deploy/render/README.md). Chọn nhánh `feat/react-store` và [render.yaml](render.yaml) khi tạo Blueprint.
-
-Bản backend mới dựa trên thư mục `Backend` của `Nhom5-UngDungBanSach-main.zip`. Giữ các tuyến REST `/api/v1`, trường dữ liệu cũ và luồng COD cho ứng dụng Android hiện tại. Nếu bạn đang làm web React, xem [Hướng dẫn chạy cho frontend React](#hướng-dẫn-chạy-cho-frontend-react) và [Danh mục API](#danh-mục-api).
-
-```mermaid
-flowchart LR
-    A[React, Android hoặc REST client] --> G[Nginx gateway :8080]
-    G --> I[Identity Service :8081]
-    G --> C[Commerce Service :8082]
-    I --> DBI[(Identity PostgreSQL)]
-    C --> DBC[(Commerce PostgreSQL)]
-    C -->|Xác thực phiên, hồ sơ và số khách mới| I
-    I -->|Đếm đơn theo tài khoản| C
-```
-
-- **Identity** quản lý đăng ký, đăng nhập, refresh/logout, OTP, hồ sơ và quản trị tài khoản.
-- **Commerce** quản lý danh mục, sách, bộ sưu tập, yêu thích, giỏ hàng, đặt COD, đánh giá, quản trị đơn, khuyến mãi, tồn kho và thống kê.
-- **Gateway** là cổng công khai duy nhất trong Compose. API nội bộ yêu cầu khóa riêng và hoạt động trên mạng dịch vụ. Mỗi PostgreSQL có volume và mạng lưu trữ riêng.
-- **service-common** là thư viện DTO, lỗi, cấu hình thời gian và HTTP nội bộ. Hai service build thành hai JAR và có thể triển khai riêng.
-
-## Chạy với Docker Compose
-
-Yêu cầu Docker Desktop (Linux containers) hoặc Docker Engine có Compose v2.
+Cài Git và Docker Desktop, dùng Linux containers. Docker Desktop nên được cấp khoảng 6 GB RAM trở lên cho stack demo. Mỗi ứng dụng Java có heap tối đa 256 MB và giới hạn container 640 MB. Máy 16 GB RAM sẽ thuận tiện hơn khi mở IDE cùng lúc. Không cần cài PostgreSQL, Java hoặc Maven để chạy Docker.
 
 ```powershell
-if (!(Test-Path .env)) { Copy-Item .env.example .env }
+git switch feat/seven-services-local
+./local.ps1 setup
+./local.ps1 up
 ```
 
-Đặt mật khẩu riêng cho hai PostgreSQL và tạo hai chuỗi ngẫu nhiên riêng biệt cho `JWT_SECRET` và `INTERNAL_SECRET`, mỗi chuỗi ít nhất 32 ký tự. Điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` nếu cần dùng chức năng quản trị. Service tạo quản trị viên lần đầu khi email chưa tồn tại.
+Script setup chỉ tạo `.env.seven` khi file chưa tồn tại, sinh mật khẩu riêng cho bảy DB và hai khóa nội bộ. Mở file này để đọc ADMIN_EMAIL và ADMIN_PASSWORD, hoặc đặt tài khoản quản trị riêng trước lần chạy đầu. File .env cũ không bị thay đổi. Đổi ADMIN_PASSWORD trong cấu hình không tự đổi tài khoản đã tồn tại.
+
+- Cửa hàng tại http://localhost:3000
+- Quản trị tại http://localhost:3000/admin/statistics
+- Swagger dùng chung 7 service tại http://localhost:3000/swagger-ui/index.html
+- API gốc tại http://localhost:8080/api/v1
+- Kiểm tra 7 service tại http://localhost:8080/ready
+
+Lần đầu cần tải image và build các module. Gateway có thể trả 502 trong lúc Java đang khởi động. Đợi /ready trả `status=ok`. Cả catalog và promotion chạy profile demo mặc định, Flyway tự tạo bảng. Catalog có dữ liệu sách mẫu, Inventory lấy số lượng khởi tạo từ Catalog đúng một lần cho mỗi mã sách. Sau đó chỉ Inventory lưu số tồn hiện hành. Không tự nhập dữ liệu từ hai database cũ.
+
+Các lệnh tương đương, dùng được trên hệ điều hành khác sau khi tự điền .env.seven từ .env.example:
+
+```sh
+docker compose --env-file .env.seven --profile web up -d --build
+docker compose --env-file .env.seven --profile web ps
+docker compose --env-file .env.seven --profile web logs --tail 100
+docker compose --env-file .env.seven --profile web down
+```
+
+Lệnh down giữ dữ liệu. Chỉ dùng down -v nếu muốn xóa dữ liệu local của cả bảy database. Project Compose tên `bookstore-seven-local`, dùng volume riêng với bản hai service. Nếu bản cũ đang chạy trên cổng 8080 hoặc 3000, dừng bản cũ trước hoặc đổi cổng trong cấu hình.
+
+## Phát triển React và Java
+
+Chạy backend từ gốc repo bằng `docker compose --env-file .env.seven up -d --build`. Cài Node 24, rồi tại frontend chạy `npm ci` và `npm run dev`. Vite chuyển tiếp API và Swagger tới Gateway cổng 8080. Không đặt mật khẩu DB hoặc khóa JWT trong frontend/.env.
+
+Nếu sửa Java bằng IDE, mở backend/pom.xml. Với Java 17 và Maven, chạy `mvn -f backend/pom.xml verify`. Giữ các service trong Docker là cách đơn giản nhất vì các URL nội bộ dùng tên service trên mạng Compose. Khi chạy Java trực tiếp ngoài Docker, phải tự ánh xạ cổng DB và cấu hình URL của tất cả service liên quan.
+
+## Ranh giới dữ liệu và luồng checkout
+
+Mỗi service chỉ truy vấn database của mình. Các ID sách và người dùng trong Cart, Order, Inventory, Promotion, Review là tham chiếu qua API. Không có join hay khóa ngoại xuyên database. Giá bán thuộc Catalog. Tồn kho thuộc Inventory. API quản trị tồn kho có thể gọi Catalog để đổi giá cho tương thích frontend cũ.
+
+1. FE gửi Idempotency-Key khi đặt hàng. Cùng người dùng và cùng key phải có cùng body. Retry giữ nguyên key. Khách cũ không gửi header được cấp key tự động nhưng không có bảo đảm chống lặp khi gửi lại HTTP.
+2. Order ghi checkout_attempts trước khi gọi service khác. Cart khóa phiên checkout, giữ nguyên các dòng và chặn sửa giỏ trong lúc đặt.
+3. Order chụp giá từ Catalog, Inventory trừ số khả dụng và ghi reservation theo key trong một giao dịch. Promotion giữ lượt dùng mã theo cùng key.
+4. Nếu giá khác expectedTotal hoặc bất kỳ bước chuẩn bị thất bại, Order ghi ABORT rồi hoàn hàng, hoàn lượt mã và mở khóa giỏ. Các bước này có thể lặp lại mà không hoàn hai lần.
+5. Sau quyết định COMMIT được lưu, Order tạo đơn duy nhất theo workflow_key và yêu cầu Cart tiêu thụ phiên. Khi crash hoặc mất kết nối sau COMMIT, bộ phục hồi tiếp tục hoàn tất đơn.
+6. Hủy đơn ghi CANCELLING cùng ý định CANCEL trong database Order, sau đó hoàn kho và mã. Nếu service phụ thuộc đang tắt, API có thể trả 503. Bộ phục hồi sẽ thử lại, cuối cùng chuyển CANCELLED. Không tự sửa database để bỏ qua trạng thái này.
+
+Cứ 5 giây Order kiểm tra các journal chưa xong. Phiên PREPARING còn lại sau crash được hoàn tác. PostgreSQL advisory lock theo người dùng ngăn bộ phục hồi đụng vào thao tác đang chạy. Inventory khóa dòng theo mã sách tăng dần, không bán vượt số lượng. Các lệnh release tạo dấu đã hủy ngay cả khi reserve chưa tới, ngăn yêu cầu giữ hàng đến muộn làm trừ kho.
+
+API đánh giá gọi Order để kiểm tra đã nhận sách ở trạng thái COMPLETED. Catalog đọc điểm đánh giá qua Review. Thống kê nằm trong Order, tổng hợp tồn kho từ Inventory và khách mới từ Identity.
+
+## Phạm vi của bản local
+
+Inventory đồng bộ số tồn khởi tạo trong tác vụ nền, chỉ thêm mã chưa có và không ghi đè số tồn hiện hành. /ready đợi lần đồng bộ đầu tiên thành công. Đường đọc số tồn không gọi ngược Catalog. Order giới hạn hai checkout đồng thời trong mỗi tiến trình để chừa kết nối cho các giao dịch và phục hồi, trả 409 khi đang bận.
+
+- Dùng HTTP đồng bộ có timeout và nhật ký checkout bền vững. Chưa thêm Kafka, Redis hoặc Kubernetes.
+- Tìm sách còn hàng và tra cứu tồn kho quản trị tổng hợp dữ liệu qua API trong bộ nhớ. Phù hợp danh mục nhỏ phục vụ đồ án, cần thiết kế phân trang/projection khác khi dữ liệu lớn.
+- Chỉnh metadata/giá và tồn kho qua form quản trị là các thao tác trên hai service, không có transaction nguyên tử chung. Nếu lỗi giữa chừng, đọc lại dữ liệu và gửi lại thao tác quản trị.
+- Xóa sách chuyển sang INACTIVE để các service khác vẫn giữ lịch sử. FE vẫn nhận envelope và đường dẫn /api/v1 cũ.
+- Auth và hồ sơ tiếp tục hỗ trợ SMTP, cần cấu hình SMTP trong .env.seven để thật sự gửi OTP. OTP không được ghi log.
+- Không public cổng database hoặc ứng dụng Java. Chỉ Gateway và frontend được bind vào loopback máy local. API /internal bị Gateway chặn và các service yêu cầu khóa nội bộ.
+
+## Kiểm thử
 
 ```powershell
-docker compose up --build -d
-docker compose ps
-Invoke-RestMethod http://localhost:8080/api/v1/health
-python backend/scripts/smoke.py
+mvn -f backend/pom.xml verify
+./local.ps1 test
+python -B backend/scripts/recovery_smoke.py --env .env.seven
+docker compose --env-file .env.seven --profile tests run --rm --no-deps test-runner
 ```
 
-Smoke test dùng thư viện chuẩn Python và tạo tài khoản cùng đơn hủy trong **cơ sở dữ liệu demo**. Nó kiểm tra đăng ký, đăng nhập, JWT xuyên hai dịch vụ, lưu hồ sơ, đọc sách, giỏ, từ chối tổng tiền thay đổi, đặt COD, xem đơn, hủy và chặn tuyến nội bộ ở gateway.
-Với tài khoản quản trị demo, chạy `python backend/scripts/smoke.py --admin-env .env` để kiểm tra thêm thông tin khách trong đơn, số đơn trên hồ sơ quản trị, thống kê và hiệu lực khóa tài khoản.
+Hai bài Python chỉ dành cho local demo. Chúng tạo tài khoản, sách và đơn kiểm thử, giữ lịch sử trong database. Bài recovery tạm dừng Inventory rồi mở lại trong finally để kiểm tra journal tiếp tục hủy và hoàn kho đúng một lần. Cần Python 3 nếu chạy các bài tích hợp này.
 
-Dữ liệu mẫu được nạp khi `COMMERCE_PROFILE=demo`. Đặt `COMMERCE_PROFILE=production` trước lần khởi động đầu tiên nếu cần lược đồ trống. Từ máy ảo Android, giữ cấu hình app trỏ đến `http://10.0.2.2:8080/api/v1/` nếu base URL của app bao gồm tiền tố API. Compose mặc định chỉ bind gateway trên loopback.
-
-## Hướng dẫn chạy cho frontend React
-
-Backend và React nằm ở hai thư mục hoặc hai repo riêng. React gọi **Nginx gateway**, với tiền tố `/api/v1` cho tất cả API công khai.
-
-| Cách làm việc | Địa chỉ gateway |
-|---|---|
-| React và Docker chạy trên cùng máy | `http://127.0.0.1:8080` |
-| React chạy trên máy của thành viên khác | Thành viên đó chạy Docker trên máy của mình và dùng `http://127.0.0.1:8080`, hoặc dùng URL dev HTTPS do nhóm cung cấp |
-| Web React đã được triển khai | URL HTTPS của gateway dev, hoặc đường dẫn tương đối `/api/v1` nếu máy chủ web đã proxy cùng origin |
-
-### 1. Chạy backend local
-
-1. Mở Docker Desktop ở chế độ Linux containers, rồi mở terminal tại thư mục chứa `compose.yaml`.
-2. Nếu chưa có `.env`, tạo từ `.env.example` theo [phần Docker Compose](#chạy-với-docker-compose). Điền hai mật khẩu database và hai khóa riêng đủ độ dài. Giữ `COMMERCE_PROFILE=demo` để có sách mẫu. Nếu cần test màn quản trị, điền `ADMIN_EMAIL` và `ADMIN_PASSWORD` trước lần khởi động đầu tiên.
-3. Trong **`.env` của backend**, cho phép origin React. Nếu Vite dùng cổng khác, thêm đúng URL hiện trong terminal Vite, gồm cả cổng và giao thức.
-
-   ```dotenv
-   CORS_ALLOWED_ORIGINS=http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173
-   ```
-
-4. Build và chạy stack. Hai lệnh cuối giúp kiểm tra gateway và dữ liệu trước khi mở React.
-
-   ```powershell
-   docker compose up -d --build
-   docker compose ps
-   curl.exe -fS http://127.0.0.1:8080/api/v1/health
-   curl.exe -fS "http://127.0.0.1:8080/api/v1/books?page=0&size=1"
-   ```
-
-`/health` trả `{"status":"ok"}`. Với `/books`, danh sách nằm trong `data.content`. Lần khởi động đầu có thể cần chờ Spring Boot và Flyway hoàn tất. Nếu sửa biến môi trường backend sau khi chạy, dùng `docker compose up -d` để Compose áp dụng cấu hình mới.
-
-### 2. Chạy giao diện React có sẵn
-
-Cách nhanh nhất trên máy dùng Docker Desktop là chạy từ thư mục chứa `compose.yaml` sau khi cấu hình `.env`. Nếu đã build backend, chạy:
-
-```powershell
-docker compose --profile web up -d --build frontend --no-deps
-```
-
-Lệnh trên cần gateway đang chạy. Khi khởi động toàn bộ dự án từ đầu, dùng `docker compose --profile web up -d --build`. Mở [cửa hàng](http://localhost:3000) hoặc [trang quản trị](http://localhost:3000/admin/statistics) và đăng nhập bằng tài khoản admin đã cấu hình. Web chạy bằng Nginx, chuyển tiếp `/api/v1` tới gateway. Tắt cả web và backend bằng `docker compose --profile web down`.
-
-Khi phát triển UI, dùng Node.js 22.12+ hoặc 24 và Chrome. Chạy backend theo mục 1 rồi mở terminal thứ hai từ gốc repo.
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-Mở [Vite](http://127.0.0.1:5173). Nếu đổi cổng gateway, đặt `$env:GATEWAY_URL="http://127.0.0.1:8081"` với cổng thực tế trước khi chạy Vite. Khi gặp 403 ở đăng nhập, kiểm tra đúng origin trong `CORS_ALLOWED_ORIGINS` rồi chạy lại `docker compose up -d` từ thư mục gốc. Không sao chép file .env của backend vào frontend.
-
-### 3. Kiến trúc và kiểm thử
-
-React là một ứng dụng web triển khai độc lập. [identity.jsx](frontend/src/identity.jsx) quản lý xác thực và hồ sơ. [catalog.jsx](frontend/src/catalog.jsx) cùng [orders.jsx](frontend/src/orders.jsx) phục vụ mua hàng. [admin.jsx](frontend/src/admin.jsx) được tải khi vào quản trị. [gateway.js](frontend/src/gateway.js) là nơi gọi API chung, lưu phiên trong sessionStorage của tab và chỉ gửi một yêu cầu refresh khi nhiều request cùng nhận 401. Phân quyền thực tế do backend kiểm tra. Trình duyệt không gọi /internal.
-
-Tại frontend, chạy `npm run build` để tạo dist. Khi Vite và backend demo đang chạy, dùng `npm test` để kiểm tra trang chủ ở 2 kích thước, tìm Mắt biếc và chuyển tới đăng nhập. Bài kiểm thử mở rộng sau chỉ dành cho database demo riêng vì sẽ tạo một tài khoản, đặt và hủy một đơn hàng, để lại lịch sử.
-
-```powershell
-$env:TEST_DEMO="1"
-npm test
-Remove-Item Env:TEST_DEMO
-```
-
-Phản hồi nghiệp vụ thường có dạng `{ success, message, data }`. API phân trang trả `data.content`, `data.totalElements` và `data.totalPages`, với trang đầu tiên là `page=0`. Login trả `accessToken`, `refreshToken`, `expiresIn` tính theo giây và `user.role` trong `data`. Với yêu cầu cần đăng nhập bị `401`, có thể dùng `POST /auth/refresh` với `{ refreshToken }`, cập nhật **cả hai token** rồi thử lại một lần. Nếu refresh thất bại, đưa người dùng về màn đăng nhập.
-
-### 4. Nối các màn hình chính
-
-Các route trong bảng nằm sau tiền tố `/api/v1`.
-
-| Màn hình | API | Dữ liệu và lưu ý |
-|---|---|---|
-| Trang sách, danh mục | `GET /books`, `GET /books/{id}`, `GET /categories` | Công khai. Danh sách sách hỗ trợ `q`, `categoryId`, `minPrice`, `maxPrice`, `inStock`, `sort`, `page`, `size` |
-| Đăng ký, đăng nhập | `POST /auth/register`, `POST /auth/login` | Đăng ký gửi `{ email, password, confirmPassword }` và nhận HTTP 201. Đăng nhập gửi `{ identifier, password }` |
-| Hồ sơ | `GET /me`, `PUT /me` | Khi sửa gửi `{ fullName, email, phone, address }`. Bỏ trường `address` để giữ giá trị cũ |
-| Giỏ hàng | `GET /cart`, `POST /cart/items`, `PUT /cart/items/{bookId}`, `DELETE /cart/items/{bookId}` | Khi thêm, gửi `{ bookId, quantity }`. Khi sửa, gửi `{ quantity }`. Lấy `bookId` từ danh sách sách và dùng số lượng 1–99 |
-| Xem trước và đặt COD | `POST /orders/preview`, `POST /orders` | Xem trước gửi `{}` hoặc `{ promotionCode }`. Khi khách xác nhận, gửi thông tin nhận hàng và `expectedTotal` bằng tổng tiền vừa hiển thị |
-| Theo dõi đơn | `GET /orders`, `GET /orders/{id}`, `POST /orders/{id}/cancel` | Dùng `id` của đơn trong URL. Khách có thể hủy đơn đang chờ xác nhận |
-| Quản trị | Các API dưới `/admin/**` | Dùng token từ tài khoản vai trò `ADMIN` |
-
-Body mẫu khi xác nhận đơn COD nằm bên dưới. Thay `expectedTotal` bằng `total` từ kết quả xem trước mà khách vừa xác nhận.
-
-```json
-{
-  "recipientName": "Nguyen Van A",
-  "recipientPhone": "0901234567",
-  "shippingAddress": "10 Pho Sach, Ha Noi",
-  "paymentMethod": "COD",
-  "expectedTotal": 190000
-}
-```
-
-Nếu khách dùng mã giảm giá, gửi cùng `promotionCode` ở cả hai lần gọi. Trước khi cho xác nhận, kiểm tra `preview.problems` và trạng thái áp mã nếu có. Khi API xác nhận trả `409`, hiển thị thông báo của backend và tải lại bản xem trước để kiểm tra giá hoặc tồn kho. Cho khách xác nhận lại khi dữ liệu đã thay đổi.
-
-### 5. Xử lý lỗi khi chạy thử
-
-| Hiện tượng | Kiểm tra hoặc xử lý |
-|---|---|
-| `Failed to fetch` hoặc không kết nối được | Gọi `/api/v1/health` trực tiếp ở gateway. Kiểm tra Docker đang chạy, cổng `GATEWAY_PORT` trong `.env` và đích proxy Vite |
-| HTTP `502` | Gateway đã nhận yêu cầu nhưng chưa kết nối được service. Xem `docker compose ps` và `docker compose logs --tail=100 gateway identity-service commerce-service` |
-| Trình duyệt báo CORS | Đối chiếu origin gồm giao thức, hostname và cổng với `CORS_ALLOWED_ORIGINS`, rồi áp dụng lại Compose |
-| HTTP `400` khi gửi form | Hiển thị `message`. Nếu `data` chứa lỗi theo từng trường, gắn lỗi vào input tương ứng |
-| HTTP `401` hoặc `403` | Với `401`, kiểm tra access token hoặc đăng nhập lại. Với `403`, kiểm tra quyền của tài khoản và thông báo từ backend |
-| HTTP `404` hoặc nhận HTML thay vì JSON | Kiểm tra URL trong tab Network, tiền tố `/api/v1` và việc Vite có chuyển yêu cầu đến gateway |
+Bài seven_smoke kiểm tra 7 health endpoint, 56 operation OpenAPI, tranh mua cuốn cuối, chống đặt lặp, hoàn tác khi sai tổng tiền hoặc hết lượt mã, đánh giá sau khi nhận sách, phân quyền và khóa tài khoản. Các unit test cũ gắn trực tiếp vào database Commerce chung được thay bằng kiểm thử ranh giới HTTP và workflow phù hợp cấu trúc mới.
 
 ## Danh mục API
 
@@ -196,11 +120,11 @@ Có **56 API qua gateway**, tính theo cặp phương thức HTTP và đường 
 | `GET /admin/users/{id}` | Admin | Xem thông tin tài khoản và số đơn của người dùng |
 | `PATCH /admin/users/{id}/status` | Admin | Khóa hoặc mở khóa bằng `{ active }` |
 
-### Commerce Service — Sách, danh mục và yêu thích
+### Catalog và Cart — Sách, danh mục và yêu thích
 
 | API | Quyền | Chức năng và dữ liệu chính |
 |---|---|---|
-| `GET /health` | Công khai | Kiểm tra gateway tới Commerce. Trả `{"status":"ok"}` |
+| `GET /health` | Công khai | Kiểm tra Gateway tới Catalog. Trả `{"status":"ok"}` |
 | `GET /categories` | Công khai | Liệt kê danh mục công khai |
 | `GET /collections` | Công khai | Liệt kê bộ sưu tập sách |
 | `GET /collections/{id}/books` | Công khai | Lấy sách theo bộ sưu tập, có phân trang |
@@ -211,7 +135,7 @@ Có **56 API qua gateway**, tính theo cặp phương thức HTTP và đường 
 | `POST /favorites/{bookId}` | Đăng nhập | Thêm sách yêu thích |
 | `DELETE /favorites/{bookId}` | Đăng nhập | Bỏ sách yêu thích |
 
-### Commerce Service — Giỏ, đơn COD và đánh giá
+### Cart, Order và Review — Giỏ, đơn COD và đánh giá
 
 | API | Quyền | Chức năng và dữ liệu chính |
 |---|---|---|
@@ -228,7 +152,7 @@ Có **56 API qua gateway**, tính theo cặp phương thức HTTP và đường 
 | `GET /reviews/eligibility` | Đăng nhập | Kiểm tra quyền đánh giá qua query `bookId` |
 | `POST /reviews` | Đăng nhập | Gửi hoặc cập nhật đánh giá bằng `{ bookId, rating, content }` sau khi nhận sách |
 
-### Commerce Service — Quản trị cửa hàng
+### Catalog, Order, Inventory và Promotion — Quản trị cửa hàng
 
 Các API trong bảng này yêu cầu quyền `ADMIN`.
 
@@ -256,29 +180,3 @@ Các API trong bảng này yêu cầu quyền `ADMIN`.
 | `GET /admin/inventory/isbn/{isbn}` | Tồn kho | Tra cứu sách theo ISBN |
 | `PATCH /admin/inventory/{bookId}` | Tồn kho | Chỉnh tồn bằng `stock` hoặc `adjustment`. Có thể chỉnh `price`, `listPrice`, `lowStockThreshold` |
 | `GET /admin/statistics` | Thống kê | Tổng hợp báo cáo theo `from`, `to` định dạng `YYYY-MM-DD` |
-
-### API nội bộ giữa service
-
-| API | Service nhận | Chức năng |
-|---|---|---|
-| `GET /internal/session` | Identity | Xác thực phiên từ access token |
-| `POST /internal/accounts` | Identity | Lấy thông tin tài khoản theo danh sách ID |
-| `GET /internal/customers/count` | Identity | Đếm khách hàng mới theo khoảng thời gian |
-| `GET /internal/users/{userId}/order-count` | Commerce | Đếm số đơn của một tài khoản |
-
-## Kiểm thử
-
-```powershell
-mvn -f backend/pom.xml verify
-```
-
-Dự án target Java 17. Bản này dùng **Spring Boot 3.5.15** và **Nimbus JOSE + JWT 10.2**. Hai dependency này có sẵn trong môi trường build để xác minh được dự án. Token được phát hành bởi Identity và không cần chia sẻ khóa ký với Commerce. Ứng dụng cần đăng nhập lại khi chuyển từ backend cũ sang hệ thống mới.
-
-## Thay đổi so với bản gốc
-
-- `PUT /me` nhận thêm `address`. Bỏ trường này sẽ giữ địa chỉ cũ. Gửi chuỗi rỗng sẽ xóa địa chỉ hồ sơ. Checkout xem trước ưu tiên địa chỉ hồ sơ rồi mới dùng địa chỉ của đơn gần nhất.
-- `POST /orders` nhận tùy chọn `expectedTotal` lấy từ `POST /orders/preview`. Backend trả HTTP 409 nếu tổng đã thay đổi và không lưu đơn. Client cũ bỏ qua trường này vẫn đặt hàng theo giá hiện hành.
-- Khóa tài khoản ngăn access token được chấp nhận trong những yêu cầu kế tiếp. Refresh token được xoay vòng bằng thao tác ghi nguyên tử trong PostgreSQL.
-- Đặt lại mật khẩu hỗ trợ SMTP qua `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`. Mặc định dùng SMTP auth với STARTTLS. Chỉ dùng `OTP_DEMO_LOG=true` cho demo cục bộ nếu chưa cấu hình SMTP.
-- Dữ liệu cũ cần được chuyển riêng sang hai lược đồ khi nâng cấp từ hệ thống đã có đơn. Compose khởi tạo cơ sở dữ liệu mới. Thanh toán hiện là COD. Bài viết giữ mô hình dữ liệu gốc.
-- `AGENTS.md` áp dụng các quy ước phù hợp với Bookstore. `AGENTS.learnflow.reference.md` giữ nguyên file nguồn đã gửi.

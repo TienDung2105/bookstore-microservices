@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/docs/**").permitAll()
+                        .requestMatchers("/ready").permitAll()
                         .requestMatchers("/internal/**", "/api/v1/health", "/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/books/**", "/api/v1/categories/**",
                                 "/api/v1/collections/**").permitAll()

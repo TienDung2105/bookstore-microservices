@@ -90,6 +90,7 @@ export function Price({ book: b }) {
   );
 }
 export const statuses = {
+  CANCELLING: "Đang hoàn tác hủy đơn",
   PENDING: "Chờ xác nhận",
   CONFIRMED: "Đã xác nhận",
   SHIPPING: "Đang giao",

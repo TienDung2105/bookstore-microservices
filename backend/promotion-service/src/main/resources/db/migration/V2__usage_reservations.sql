@@ -1,0 +1,1 @@
+CREATE TABLE promotion_uses(key VARCHAR(160) PRIMARY KEY,promotion_id BIGINT REFERENCES promotions(id),code VARCHAR(40),subtotal NUMERIC(12,2),discount NUMERIC(12,2) NOT NULL DEFAULT 0,state VARCHAR(20) NOT NULL CHECK(state IN ('RESERVED','RELEASED')));

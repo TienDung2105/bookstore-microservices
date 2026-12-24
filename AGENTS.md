@@ -1,20 +1,14 @@
-# Quy ước phát triển Bookstore
-
-File gốc được lưu trong `AGENTS.learnflow.reference.md`. Các quy ước dưới đây áp dụng cho Bookstore.
+# Quy ước phát triển Bookstore local
 
 ## Ranh giới dịch vụ
+- Identity sở hữu tài khoản và xác thực. Catalog sở hữu metadata/giá sách, danh mục, bộ sưu tập. Cart sở hữu giỏ/yêu thích. Order sở hữu đơn và nhật ký checkout. Inventory sở hữu tồn kho/reservation. Promotion sở hữu ưu đãi/lượt dùng. Review sở hữu đánh giá.
+- Mỗi service có PostgreSQL và Flyway riêng. Controller gọi Service. Repository/JdbcTemplate chỉ truy vấn DB của service sở hữu. Không join/khóa ngoại xuyên database. service-common không chứa entity dùng chung.
+- Giao tiếp nội bộ qua HTTP có timeout và X-Bookstore-Internal-Key. Gateway không công khai /internal.
+- Giữ hợp đồng /api/v1 để React tương thích. Giá/tồn kho/điểm đánh giá tổng hợp qua API.
+- Checkout và hủy đơn phải có quyết định bền vững, idempotency và retry/compensation. Không gỡ reservation hoặc journal chỉ vì lỗi mạng.
+- Nhánh này chạy local, không thêm cấu hình deploy vào Render. Không thay nhánh feat/react-store hoặc main khi chưa có yêu cầu.
 
-- Identity sở hữu tài khoản, hồ sơ, mật khẩu, token và trạng thái tài khoản. Commerce sở hữu danh mục, sách, đơn hàng, ưu đãi, đánh giá và tồn kho.
-- Controller gọi Service. Service giao tiếp với dịch vụ khác qua HTTP nội bộ có thời hạn chờ. Repository chỉ truy cập cơ sở dữ liệu của dịch vụ sở hữu. Không tạo khóa ngoại hoặc join SQL qua dịch vụ.
-- Gateway công khai các tuyến `/api/v1`. Các tuyến `/internal` chỉ dùng trong mạng giữa các dịch vụ.
-
-## API và cơ sở dữ liệu
-
-- Giữ hợp đồng `/api/v1` và envelope hiện tại để tương thích với ứng dụng Android. Dùng Java record và Bean Validation cho DTO. Dùng camelCase và ISO-8601 cho JSON.
-- Flyway quản lý schema theo từng dịch vụ. Thêm migration mới khi đổi schema đã áp dụng. Dùng `ddl-auto=validate`, `open-in-view=false`, SQL snake_case, khóa BIGSERIAL và TIMESTAMPTZ cho thời gian.
-- Inject Clock vào Service có logic dựa trên thời gian. Dùng Clock cố định trong test nghiệp vụ cần kiểm soát thời gian.
-
-## Kiểm thử và Git
-
-- Chạy `mvn -f backend/pom.xml verify` ở thư mục gốc. Test đơn vị dùng JUnit 5 và Mockito. Dùng smoke test qua gateway khi Compose đã chạy.
-- Khi dự án được đưa vào Git, dùng nhánh riêng, Conventional Commits và PR vào dev. Thêm migration trước khi đổi entity, sau đó cập nhật repository, service, API và test.
+## Kiểm thử
+- Chạy mvn -f backend/pom.xml verify. Test JUnit/Mockito cho logic đơn vị.
+- Chạy seven_smoke.py và recovery_smoke.py trên Compose local riêng, không dùng dữ liệu production.
+- Không commit .env, .env.seven, token, mật khẩu hoặc output chứa bí mật.

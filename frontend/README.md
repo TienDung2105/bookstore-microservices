@@ -1,7 +1,7 @@
-# Frontend React
+# Frontend React cho 7 service local
 
-Từ thư mục này, chạy `npm ci` rồi `npm run dev`. Cần Node 22.12+ hoặc 24. Vite chuyển tiếp API qua Gateway local ở cổng 8080.
+Chạy backend bằng `docker compose --env-file .env.seven up -d --build` ở gốc repo sau khi dùng `./local.ps1 setup`. Trong thư mục frontend, chạy `npm ci` rồi `npm run dev`. Cần Node 24 khi phát triển.
 
-Từ gốc repo, có thể chạy `docker compose --profile web up -d --build` để mở web ở http://localhost:3000 mà không cần cài Node trên máy.
+Vite gọi Gateway local tại cổng 8080. Docker chạy cả web bằng `./local.ps1 up` và mở ở http://localhost:3000. Swagger ở /swagger-ui/index.html. Đọc [README](../README.md) để xem cách cấu hình.
 
-Đọc [README của dự án](../README.md) để xem cấu hình API, Swagger và tài khoản quản trị. Cấu hình [Render](../deploy/render/README.md) build cả backend và frontend từ gốc repo.
+Đặt hàng gửi Idempotency-Key và giữ key khi thử lại sau lỗi mạng. Không đưa bí mật backend vào frontend.

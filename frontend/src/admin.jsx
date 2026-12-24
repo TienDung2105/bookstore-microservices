@@ -35,7 +35,7 @@ const states = {
 };
 const active = { true: "Hoạt động", false: "Đã tắt" };
 const filters = {
-  orders: ["status", statuses],
+  orders: ["status", Object.fromEntries(Object.entries(statuses).filter(([key]) => key !== "CANCELLING"))],
   books: ["status", bookStatus],
   inventory: ["level", levels],
   promotions: ["state", states],

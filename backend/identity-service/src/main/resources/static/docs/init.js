@@ -2,7 +2,15 @@
   const status = document.getElementById("status");
   try {
     const specs = await Promise.all(
-      ["identity", "commerce"].map(async (name) => {
+      [
+        "identity",
+        "catalog",
+        "cart",
+        "order",
+        "inventory",
+        "promotion",
+        "review",
+      ].map(async (name) => {
         const r = await fetch("/openapi/" + name);
         if (!r.ok) throw new Error(name + " trả HTTP " + r.status);
         return r.json();

@@ -89,16 +89,29 @@ export function Cart() {
     const body = form(e);
     run(async () => {
       try {
-        const result = await api("/orders", "POST", {
+        const payload = {
           ...body,
           paymentMethod: "COD",
           expectedTotal: preview.total,
           promotionCode: preview.promotion?.applied ? code.trim() : null,
+        };
+        const serialized = JSON.stringify(payload);
+        let attempt = JSON.parse(
+          sessionStorage.getItem("checkout-attempt") || "null",
+        );
+        if (!attempt || attempt.payload !== serialized) {
+          attempt = { payload: serialized, key: crypto.randomUUID() };
+          sessionStorage.setItem("checkout-attempt", JSON.stringify(attempt));
+        }
+        const result = await api("/orders", "POST", payload, {
+          "Idempotency-Key": attempt.key,
         });
+        sessionStorage.removeItem("checkout-attempt");
         refresh();
         nav("/orders/" + result.id, { replace: true });
       } catch (err) {
-        if (err.status === 409) {
+        if ([400, 409].includes(err.status)) {
+          sessionStorage.removeItem("checkout-attempt");
           set(null);
           refresh();
         }

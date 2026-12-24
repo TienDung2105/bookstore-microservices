@@ -1,51 +1,59 @@
-name: bookstore-microservices
+name: bookstore-seven-local
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: "-Xms32m -Xmx256m -Xss512k -XX:ActiveProcessorCount=2"
+  SERVER_TOMCAT_THREADS_MAX: 12
+  SERVER_TOMCAT_THREADS_MIN_SPARE: 1
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5173,http://127.0.0.1:5173}
+  INTERNAL_SECRET: ${INTERNAL_SECRET:?Run local.ps1 setup}
+  IDENTITY_URL: http://identity-service:8081
+  CATALOG_URL: http://catalog-service:8082
+  CART_URL: http://cart-service:8083
+  ORDER_URL: http://order-service:8084
+  INVENTORY_URL: http://inventory-service:8085
+  PROMOTION_URL: http://promotion-service:8086
+  REVIEW_URL: http://review-service:8087
 services:
+  test-runner:
+    profiles: [tests]
+    image: python:3.13-alpine
+    volumes:
+      - ./backend/scripts:/tests:ro
+    environment:
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?Run local.ps1 setup}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@bookstore.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Run local.ps1 setup}
+    command: ["python", "-B", "/tests/internal_smoke.py"]
+    networks: [services]
   identity-db:
     image: postgres:17-alpine
     environment:
       POSTGRES_DB: identity
       POSTGRES_USER: identity
-      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:?Set IDENTITY_DB_PASSWORD}
-    volumes:
-      - identity-data:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: ${IDENTITY_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [identity-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "identity", "-d", "identity"]
+      test: ["CMD-SHELL", "pg_isready -U identity -d identity"]
       interval: 5s
       timeout: 3s
-      retries: 12
+      retries: 20
     networks: [identity-storage]
-
-  commerce-db:
-    image: postgres:17-alpine
-    environment:
-      POSTGRES_DB: commerce
-      POSTGRES_USER: commerce
-      POSTGRES_PASSWORD: ${COMMERCE_DB_PASSWORD:?Set COMMERCE_DB_PASSWORD}
-    volumes:
-      - commerce-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-U", "commerce", "-d", "commerce"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-    networks: [commerce-storage]
-
   identity-service:
     build:
       context: ./backend
       args:
         SERVICE: identity-service
+    image: bookstore-seven-identity:local
     environment:
+      <<: *java-env
       DATABASE_URL: jdbc:postgresql://identity-db:5432/identity
       DATABASE_USERNAME: identity
       DATABASE_PASSWORD: ${IDENTITY_DB_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
-      INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET}
-      COMMERCE_URL: http://commerce-service:8082
+      SERVER_PORT: 8081
+      COMMERCE_URL: http://order-service:8084
+      JWT_SECRET: ${JWT_SECRET:?Run local.ps1 setup}
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMIN_NAME: ${ADMIN_NAME:-Administrator}
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -53,54 +61,244 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       SMTP_AUTH: ${SMTP_AUTH:-true}
       SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
-      OTP_DEMO_LOG: ${OTP_DEMO_LOG:-false}
+      OTP_DEMO_LOG: false
     depends_on:
       identity-db:
         condition: service_healthy
     networks: [services, identity-storage]
-
-  commerce-service:
+    mem_limit: 640m
+    restart: unless-stopped
+  catalog-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: catalog
+      POSTGRES_USER: catalog
+      POSTGRES_PASSWORD: ${CATALOG_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [catalog-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U catalog -d catalog"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [catalog-storage]
+  catalog-service:
     build:
       context: ./backend
       args:
-        SERVICE: commerce-service
+        SERVICE: catalog-service
+    image: bookstore-seven-catalog:local
     environment:
-      DATABASE_URL: jdbc:postgresql://commerce-db:5432/commerce
-      DATABASE_USERNAME: commerce
-      DATABASE_PASSWORD: ${COMMERCE_DB_PASSWORD}
-      INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET}
-      IDENTITY_URL: http://identity-service:8081
-      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000}
-      SPRING_PROFILES_ACTIVE: ${COMMERCE_PROFILE:-demo}
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://catalog-db:5432/catalog
+      DATABASE_USERNAME: catalog
+      DATABASE_PASSWORD: ${CATALOG_DB_PASSWORD}
+      SERVER_PORT: 8082
+      SPRING_PROFILES_ACTIVE: ${LOCAL_PROFILE:-demo}
     depends_on:
-      commerce-db:
+      catalog-db:
         condition: service_healthy
-    networks: [services, commerce-storage]
-
+    networks: [services, catalog-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  cart-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: cart
+      POSTGRES_USER: cart
+      POSTGRES_PASSWORD: ${CART_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [cart-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cart -d cart"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [cart-storage]
+  cart-service:
+    build:
+      context: ./backend
+      args:
+        SERVICE: cart-service
+    image: bookstore-seven-cart:local
+    environment:
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://cart-db:5432/cart
+      DATABASE_USERNAME: cart
+      DATABASE_PASSWORD: ${CART_DB_PASSWORD}
+      SERVER_PORT: 8083
+    depends_on:
+      cart-db:
+        condition: service_healthy
+    networks: [services, cart-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  order-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: order
+      POSTGRES_USER: order
+      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [order-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U order -d order"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [order-storage]
+  order-service:
+    build:
+      context: ./backend
+      args:
+        SERVICE: order-service
+    image: bookstore-seven-order:local
+    environment:
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://order-db:5432/order
+      DATABASE_USERNAME: order
+      DATABASE_PASSWORD: ${ORDER_DB_PASSWORD}
+      SERVER_PORT: 8084
+    depends_on:
+      order-db:
+        condition: service_healthy
+    networks: [services, order-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  inventory-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_USER: inventory
+      POSTGRES_PASSWORD: ${INVENTORY_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [inventory-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U inventory -d inventory"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [inventory-storage]
+  inventory-service:
+    build:
+      context: ./backend
+      args:
+        SERVICE: inventory-service
+    image: bookstore-seven-inventory:local
+    environment:
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://inventory-db:5432/inventory
+      DATABASE_USERNAME: inventory
+      DATABASE_PASSWORD: ${INVENTORY_DB_PASSWORD}
+      SERVER_PORT: 8085
+    depends_on:
+      inventory-db:
+        condition: service_healthy
+    networks: [services, inventory-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  promotion-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: promotion
+      POSTGRES_USER: promotion
+      POSTGRES_PASSWORD: ${PROMOTION_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [promotion-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U promotion -d promotion"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [promotion-storage]
+  promotion-service:
+    build:
+      context: ./backend
+      args:
+        SERVICE: promotion-service
+    image: bookstore-seven-promotion:local
+    environment:
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://promotion-db:5432/promotion
+      DATABASE_USERNAME: promotion
+      DATABASE_PASSWORD: ${PROMOTION_DB_PASSWORD}
+      SERVER_PORT: 8086
+      SPRING_PROFILES_ACTIVE: ${LOCAL_PROFILE:-demo}
+    depends_on:
+      promotion-db:
+        condition: service_healthy
+    networks: [services, promotion-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  review-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: review
+      POSTGRES_USER: review
+      POSTGRES_PASSWORD: ${REVIEW_DB_PASSWORD:?Run local.ps1 setup}
+    volumes: [review-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U review -d review"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [review-storage]
+  review-service:
+    build:
+      context: ./backend
+      args:
+        SERVICE: review-service
+    image: bookstore-seven-review:local
+    environment:
+      <<: *java-env
+      DATABASE_URL: jdbc:postgresql://review-db:5432/review
+      DATABASE_USERNAME: review
+      DATABASE_PASSWORD: ${REVIEW_DB_PASSWORD}
+      SERVER_PORT: 8087
+    depends_on:
+      review-db:
+        condition: service_healthy
+    networks: [services, review-storage]
+    mem_limit: 640m
+    restart: unless-stopped
+  gateway:
+    image: nginx:alpine
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
+    volumes:
+      ["./backend/gateway/default.conf:/etc/nginx/conf.d/default.conf:ro"]
+    depends_on:
+      [
+        identity-service,
+        catalog-service,
+        cart-service,
+        order-service,
+        inventory-service,
+        promotion-service,
+        review-service,
+      ]
+    networks: [services]
   frontend:
     profiles: [web]
     build: ./frontend
-    ports:
-      - "127.0.0.1:3000:80"
+    ports: ["127.0.0.1:3000:80"]
     depends_on: [gateway]
     networks: [services]
-
-  gateway:
-    image: nginx:alpine
-    ports:
-      - "127.0.0.1:${GATEWAY_PORT:-8080}:8080"
-    volumes:
-      - ./backend/gateway/default.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on: [identity-service, commerce-service]
-    networks: [services]
-
 networks:
   services:
   identity-storage:
     internal: true
-  commerce-storage:
+  catalog-storage:
     internal: true
-
+  cart-storage:
+    internal: true
+  order-storage:
+    internal: true
+  inventory-storage:
+    internal: true
+  promotion-storage:
+    internal: true
+  review-storage:
+    internal: true
 volumes:
   identity-data:
-  commerce-data:
+  catalog-data:
+  cart-data:
+  order-data:
+  inventory-data:
+  promotion-data:
+  review-data:

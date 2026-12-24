@@ -1,7 +1,5 @@
-# Backend Spring Boot
+# Backend local gồm 7 service
 
-Mở pom.xml trong thư mục này bằng IntelliJ IDEA để làm việc với cả ba module Maven. Identity sở hữu tài khoản và xác thực. Commerce sở hữu nghiệp vụ bán sách. service-common chứa DTO và cấu hình dùng chung. gateway chứa cấu hình Nginx cho môi trường Compose.
+Mở pom.xml trong thư mục này để làm việc với bảy module ứng dụng và service-common. Đọc [hướng dẫn chạy và kiến trúc](../README.md). Từ gốc repo, chạy `./local.ps1 up` hoặc `mvn -f backend/pom.xml verify`.
 
-Từ gốc repo, chạy kiểm thử Java bằng `mvn -f backend/pom.xml verify`. Chạy `docker compose --profile web up -d --build` để mở cả frontend và backend. File .env và Compose nằm ở gốc repo.
-
-Đọc [README của dự án](../README.md) để xem danh sách API, Swagger, cách cấu hình database và môi trường. Hướng dẫn [Render](../deploy/render/README.md) áp dụng cho cả hai phần.
+Mỗi ứng dụng sở hữu database và Flyway migrations riêng. service-common chỉ chia sẻ DTO, bảo mật request nội bộ và HTTP client. Không dùng entity hoặc repository của service khác.

@@ -18,7 +18,7 @@
     <modules>
         <module>service-common</module>
         <module>identity-service</module>
-        <module>commerce-service</module>
+        <module>catalog-service</module><module>cart-service</module><module>order-service</module><module>inventory-service</module><module>promotion-service</module><module>review-service</module>
     </modules>
     <build>
         <pluginManagement>
