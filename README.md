@@ -1,6 +1,6 @@
 # Bookstore — 7 Microservice chạy local
 
-Nhánh `feat/seven-services-local` tách bảy ứng dụng Spring Boot và bảy PostgreSQL độc lập. Đây là nhánh chạy local. Bản Render trên `feat/react-store` vẫn có cấu hình hai service riêng của nhánh đó. Nhánh local không có Blueprint hoặc Dockerfile Render.
+Repo nhóm dùng nhánh `main` cho bản local gồm bảy ứng dụng Spring Boot và bảy PostgreSQL độc lập. Trong repo cá nhân, phiên bản này nằm trên `feat/seven-services-local`. Bản Render trên `feat/react-store` của repo cá nhân vẫn có cấu hình hai service riêng. Phiên bản local không có Blueprint hoặc Dockerfile Render.
 
 ## Cấu trúc
 
@@ -28,7 +28,8 @@ local.ps1
 Cài Git và Docker Desktop, dùng Linux containers. Docker Desktop nên được cấp khoảng 6 GB RAM trở lên cho stack demo. Mỗi ứng dụng Java có heap tối đa 256 MB và giới hạn container 640 MB. Máy 16 GB RAM sẽ thuận tiện hơn khi mở IDE cùng lúc. Không cần cài PostgreSQL, Java hoặc Maven để chạy Docker.
 
 ```powershell
-git switch feat/seven-services-local
+git clone https://github.com/nhom5-bookstore/bookstore-microservices.git
+cd bookstore-microservices
 ./local.ps1 setup
 ./local.ps1 up
 ```
