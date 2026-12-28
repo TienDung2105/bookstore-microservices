@@ -1,6 +1,6 @@
 # Bookstore — 7 Microservice chạy local
 
-Frontend hiện dùng giao diện BaDun từ [thienbao28287/Book_Store, nhánh dev](https://github.com/thienbao28287/Book_Store/tree/dev). Xem [cách kết nối FE và BE](frontend/README.md), [nguồn và phạm vi giao diện](frontend/UPSTREAM.md). Trang quản trị mới ở /admin, có tổng quan, sách và danh mục. Các API quản trị khác vẫn dùng được qua Swagger.
+Repo này chỉ chứa backend 7 service. Frontend chạy riêng từ repo Thiên Bảo; xem [hướng dẫn kết nối FE với BE](FRONTEND_INTEGRATION.md).
 
 [Báo cáo kiểm thử chức năng và hướng dẫn chạy lại trên stack QA riêng](TEST_REPORT.md).
 
@@ -22,8 +22,7 @@ backend/
 ├── scripts/              # Kiểm thử tích hợp
 ├── Dockerfile
 └── pom.xml
-frontend/                 # React, Vite
-compose.yaml              # 7 ứng dụng + 7 DB + Gateway và web tùy chọn
+compose.yaml              # 7 ứng dụng + 7 DB + Gateway
 local.ps1
 ```
 
@@ -40,9 +39,20 @@ cd bookstore-microservices
 
 Script setup chỉ tạo `.env.seven` khi file chưa tồn tại, sinh mật khẩu riêng cho bảy DB và hai khóa nội bộ. Mở file này để đọc ADMIN_EMAIL và ADMIN_PASSWORD, hoặc đặt tài khoản quản trị riêng trước lần chạy đầu. File .env cũ không bị thay đổi. Đổi ADMIN_PASSWORD trong cấu hình không tự đổi tài khoản đã tồn tại.
 
-- Cửa hàng tại http://localhost:3000
-- Quản trị tại http://localhost:3000/admin
-- Swagger dùng chung 7 service tại http://localhost:3000/swagger-ui/index.html
+Swagger UI riêng cho từng service (giao diện chuẩn của springdoc, đi qua Gateway):
+
+| Service | Swagger UI | API nghiệp vụ |
+|---|---|---:|
+| Identity | http://localhost:8080/swagger-ui/identity/index.html | 12 |
+| Catalog | http://localhost:8080/swagger-ui/catalog/index.html | 14 |
+| Cart | http://localhost:8080/swagger-ui/cart/index.html | 8 |
+| Order | http://localhost:8080/swagger-ui/order/index.html | 10 |
+| Inventory | http://localhost:8080/swagger-ui/inventory/index.html | 4 |
+| Promotion | http://localhost:8080/swagger-ui/promotion/index.html | 4 |
+| Review | http://localhost:8080/swagger-ui/review/index.html | 3 |
+
+Mỗi trang chỉ tải OpenAPI của đúng service, không gộp schema hoặc operation. Mỗi tài liệu còn có một GET /api/v1/health, nên số operation lần lượt là 13, 15, 9, 11, 5, 5, 4 (tổng 62 nếu đếm cả health lặp ở bảy tài liệu; 56 cặp method/path duy nhất). Gateway chuyển Try it out đến API qua /api/v1 như trước. /swagger-ui/index.html mở trang Identity mặc định. Các API nội bộ không được công khai trong Swagger.
+
 - API gốc tại http://localhost:8080/api/v1
 - Kiểm tra 7 service tại http://localhost:8080/ready
 
@@ -51,17 +61,17 @@ Lần đầu cần tải image và build các module. Gateway có thể trả 50
 Các lệnh tương đương, dùng được trên hệ điều hành khác sau khi tự điền .env.seven từ .env.example:
 
 ```sh
-docker compose --env-file .env.seven --profile web up -d --build
-docker compose --env-file .env.seven --profile web ps
-docker compose --env-file .env.seven --profile web logs --tail 100
-docker compose --env-file .env.seven --profile web down
+docker compose --env-file .env.seven up -d --build
+docker compose --env-file .env.seven ps
+docker compose --env-file .env.seven logs --tail 100
+docker compose --env-file .env.seven down
 ```
 
-Lệnh down giữ dữ liệu. Chỉ dùng down -v nếu muốn xóa dữ liệu local của cả bảy database. Project Compose tên `bookstore-seven-local`, dùng volume riêng với bản hai service. Nếu bản cũ đang chạy trên cổng 8080 hoặc 3000, dừng bản cũ trước hoặc đổi cổng trong cấu hình.
+Lệnh down giữ dữ liệu. Chỉ dùng down -v nếu muốn xóa dữ liệu local của cả bảy database. Project Compose tên `bookstore-seven-local`, dùng volume riêng với bản hai service. Nếu bản cũ đang chạy trên cổng 8080, dừng bản cũ trước hoặc đổi cổng trong cấu hình.
 
-## Phát triển React và Java
+## Phát triển và kết nối frontend riêng
 
-Chạy backend từ gốc repo bằng `docker compose --env-file .env.seven up -d --build`. Cài Node 24, rồi tại frontend chạy `npm ci` và `npm run dev`. Vite chuyển tiếp API và Swagger tới Gateway cổng 8080. Không đặt mật khẩu DB hoặc khóa JWT trong frontend/.env.
+Chạy `./local.ps1 up` để khởi động backend. Frontend Thiên Bảo chạy trong repo riêng và gọi API tại `http://localhost:8080/api/v1`. Xem [hướng dẫn cấu hình URL và CORS](FRONTEND_INTEGRATION.md).
 
 Nếu sửa Java bằng IDE, mở backend/pom.xml. Với Java 17 và Maven, chạy `mvn -f backend/pom.xml verify`. Giữ các service trong Docker là cách đơn giản nhất vì các URL nội bộ dùng tên service trên mạng Compose. Khi chạy Java trực tiếp ngoài Docker, phải tự ánh xạ cổng DB và cấu hình URL của tất cả service liên quan.
 
@@ -89,7 +99,7 @@ Inventory đồng bộ số tồn khởi tạo trong tác vụ nền, chỉ thê
 - Chỉnh metadata/giá và tồn kho qua form quản trị là các thao tác trên hai service, không có transaction nguyên tử chung. Nếu lỗi giữa chừng, đọc lại dữ liệu và gửi lại thao tác quản trị.
 - Xóa sách chuyển sang INACTIVE để các service khác vẫn giữ lịch sử. FE vẫn nhận envelope và đường dẫn /api/v1 cũ.
 - Auth và hồ sơ tiếp tục hỗ trợ SMTP, cần cấu hình SMTP trong .env.seven để thật sự gửi OTP. OTP không được ghi log.
-- Không public cổng database hoặc ứng dụng Java. Chỉ Gateway và frontend được bind vào loopback máy local. API /internal bị Gateway chặn và các service yêu cầu khóa nội bộ.
+- Không public cổng database hoặc ứng dụng Java. Chỉ Gateway được bind vào loopback máy local. API /internal bị Gateway chặn và các service yêu cầu khóa nội bộ.
 
 ## Kiểm thử
 
